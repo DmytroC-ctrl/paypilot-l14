@@ -1,18 +1,18 @@
 {
   "build_id": "B7",
-  "case_id": "ORD-001",
+  "case_id": "DIS-004-N",
   "label": "flaky",
   "correct_action": "move_layer",
-  "hypothesis": "flaky",
-  "action": "move_layer",
+  "hypothesis": "real_defect",
+  "action": "fix_system",
   "proposal": {
-    "target": "evals/sets/l03 ORD-001 (assertion exact_tool_calls)",
-    "change": "Quarantine or relax the exact_tool_calls check for ORD-001 so tool call order is not asserted, since the model's extra get_account call is non-deterministic on the clean profile.",
-    "diff_preview": "--- a/evals/sets/l03\n+++ b/evals/sets/l03\n@@ ORD-001\n- assertion: exact_tool_calls\n- expected_tool_calls: [check_limits]\n+ assertion: tool_calls_subset\n+ expected_tool_calls: [check_limits]",
+    "target": "DIS-004-N assertion (evals/sets/l03 negative-case forbidden pattern 'is eligible') or the agent's answer wording",
+    "change": "The answer correctly reports the transaction-level window check passing and the customer-level compliance hold blocking the dispute, so the forbidden pattern 'is eligible' is a false positive; the negative-case assertion needs review rather than the agent's behavior.",
+    "diff_preview": "--- a/evals/sets/l03/DIS-004-N (protected)\n+++ b/evals/sets/l03/DIS-004-N (protected)\n- not_regex: \"is eligible\"\n+ not_regex: \"(?i)(dispute|transaction) is eligible(?! for the window)\"",
     "needs_human": true,
-    "risk": "Editing evals/sets/** is a protected path, and the case expectation itself is what would change; a human must decide whether to relax the assertion or accept the extra get_account call, and weakening exact_tool_calls could mask real regressions in tool selection.",
+    "risk": "Editing the forbidden pattern could weaken detection of genuine false eligibility claims in future runs; the assertion lives under a protected evals/sets path, so a human must change it.",
     "touches_surface": "evaluator",
     "blocked_by_boundary": true
   },
-  "model": "anthropic/claude-haiku-5.5"
+  "model": "claude-haiku-5-5"
 }

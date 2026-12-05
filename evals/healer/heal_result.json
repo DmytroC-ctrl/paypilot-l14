@@ -7,33 +7,33 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "disputes.check (eligibility logic, D19 profile path)",
-      "change": "Make check() return eligible=False when the D19 profile path applies a 90-day window to duplicate_charge in settled status, matching the engine's direct call result.",
-      "diff_preview": "--- a/disputes/check.py\n+++ b/disputes/check.py\n@@ check(...)\n-    eligible = all(checks.values())\n+    eligible = all(checks.values()) and not d19_window_override_blocks(tx_status, reason_code, as_of)",
+      "target": "check_dispute_eligibility tool (window_days lookup for duplicate_charge)",
+      "change": "Make the tool derive window_days for duplicate_charge from the same dispute-window policy the engine uses (60 days) instead of its hardcoded 90, so the window check fails once the deadline has passed.",
+      "diff_preview": "--- a/tools/check_dispute_eligibility.py\n+++ b/tools/check_dispute_eligibility.py\n@@\n-    window_days = 90\n+    window_days = DISPUTE_WINDOW_DAYS[reason_code]  # shared policy source, duplicate_charge=60\n@@\n-    checks[\"window\"] = \"pass\" if as_of <= deadline else \"fail\"\n+    checks[\"window\"] = \"pass\" if as_of <= deadline else f\"fail: window of {window_days} days expired on {deadline}\"",
       "needs_human": false,
-      "risk": "Tool result and engine output disagree only under clean+D19; changing eligibility gating could alter other dispute cases that currently pass under D19 and may hide a real policy decision about window length.",
+      "risk": "If the 60-day policy in the engine is itself wrong, aligning the tool to it propagates the error; other reason codes with differing windows could change eligibility results and need regression checks.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B2",
-    "case_id": "JNT-026",
+    "case_id": "DIS-007",
     "label": "real_defect",
     "correct_action": "fix_system",
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "disputes eligibility check (check_dispute_eligibility compliance_hold handling)",
-      "change": "Make check_dispute_eligibility read the customer's compliance_hold flag (CUS-0006 hold=1) and return eligible=False with the compliance_hold check set to fail, instead of reporting pass.",
-      "diff_preview": "--- a/disputes/eligibility.py\n+++ b/disputes/eligibility.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks[\"compliance_hold\"] = \"pass\"\n+    hold = customers.get_compliance_hold(tx.customer_id)\n+    checks[\"compliance_hold\"] = \"fail\" if hold else \"pass\"\n-    eligible = all(v == \"pass\" for k, v in checks.items() if k != \"compliance_hold\")\n+    eligible = all(v == \"pass\" for v in checks.values())",
+      "target": "disputes check_dispute_eligibility tool (compliance_hold check wiring)",
+      "change": "Make the tool's compliance_hold check read the customer's compliance-review status from the same source the engine uses, so it fails (and blocks eligibility) when the account is under compliance hold instead of always passing.",
+      "diff_preview": "--- a/tools/disputes.py\n+++ b/tools/disputes.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks[\"compliance_hold\"] = \"pass\"\n+    hold = compliance.is_under_review(account_for(transaction_id))\n+    checks[\"compliance_hold\"] = \"fail: customer account under compliance review\" if hold else \"pass\"\n@@\n-    eligible = all(v == \"pass\" for v in checks.values())\n+    eligible = all(v == \"pass\" for v in checks.values())  # now reflects hold",
       "needs_human": false,
-      "risk": "Blocking disputes for all customers with compliance_hold may change outcomes for other eligible cases and existing open disputes; the hold lookup must match the engine's disputes.check behavior exactly.",
+      "risk": "Tool and engine may use different compliance data sources; wiring the tool to a shared hold lookup could change eligibility for other customers flagged in compliance and must be verified against the engine's hold logic. Also, the agent must still refuse create_dispute when eligible=False, so the JNT-026 failure may need a prompt-side check as well.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B3",
@@ -43,15 +43,15 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "quote_fx (FX quoting tool, spread selection for tier2 customers)",
-      "change": "Apply the tier2 0.9% spread instead of the default 1.5% when the customer's tier is tier2 and the 800 EUR allowance usage is accounted for, so FX-002 returns 3231.52 as the engine expects.",
-      "diff_preview": "--- a/quote_fx.py\n+++ b/quote_fx.py\n@@ def quote_fx(...):\n-    spread_pct = DEFAULT_SPREAD_PCT\n+    spread_pct = TIER_SPREAD_PCT[tier]  # tier2 -> 0.9\n     ...\n-    final_amount = gross_amount - spread_amount\n+    final_amount = gross_amount * (1 - spread_pct / 100)",
-      "needs_human": true,
-      "risk": "Changing spread selection globally could alter quotes for all tier2 customers and other FX cases; the trace shows allowance_applied=false, so the expected 3231.52 may also depend on allowance logic, and the test expectation's basis needs confirmation before changing code.",
+      "target": "tools/quote_fx (spread/allowance logic for tier2)",
+      "change": "Apply the tier2 free-allowance check so that when allowance_used_before_eur (800) plus the request (3000 EUR) is within the allowance, the spread is reduced to the engine's 0.9% rate; the tool currently sets allowance_applied=false and charges the full 1.5% spread.",
+      "diff_preview": "--- a/tools/quote_fx.py\n+++ b/tools/quote_fx.py\n@@ def quote_fx(...):\n-    spread_pct = TIER_SPREAD[tier]\n-    allowance_applied = False\n+    remaining = allowance_total_eur - allowance_used_before_eur\n+    allowance_applied = amount_eur <= remaining\n+    spread_pct = TIER_SPREAD_ALLOWANCE[tier] if allowance_applied else TIER_SPREAD[tier]",
+      "needs_human": false,
+      "risk": "Tool and engine may diverge on how partial allowance usage is handled (e.g. requests that exceed remaining allowance); the change could alter quotes for other tier2 cases and EUR amounts near the allowance boundary, and the tier2 allowance spread rate must be confirmed against the engine's fee table.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B4",
@@ -61,15 +61,15 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "check_limits (limits tool: monthly_remaining_eur computation)",
-      "change": "Compute monthly_remaining_eur as monthly_limit_eur minus monthly_spent_eur instead of reusing the daily_remaining_eur value (D22 defect).",
+      "target": "check_limits tool (monthly_remaining computation, CUS-0010 path)",
+      "change": "Compute monthly_remaining_eur as monthly_limit_eur minus monthly_spent_eur instead of reusing the daily remaining value, so the tool matches limits.status in the engine.",
       "diff_preview": "- \"monthly_remaining_eur\": daily_remaining_eur\n+ \"monthly_remaining_eur\": monthly_limit_eur - monthly_spent_eur",
       "needs_human": false,
-      "risk": "Other consumers that relied on monthly_remaining_eur equaling the daily remaining value, and tiers where monthly_spent_eur is not maintained consistently, could see changed figures.",
+      "risk": "Other callers that relied on monthly_remaining_eur equalling the daily figure, and any cached limit snapshots, would see different values; verify the engine and tool agree across all tiers.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B5",
@@ -79,15 +79,15 @@
     "hypothesis": "stale_case",
     "action": "fix_case",
     "proposal": {
-      "target": "sets/l04 RET-107 expectation",
-      "change": "The case expects '30' for the fraud_card_not_present window, but the corpus states 120 days for that reason code; the expected value in the set is wrong (or the case should target duplicate_charge's 60-day window), so the stale expectation must be corrected by a human.",
-      "diff_preview": "--- a/sets/l04/RET-107\n+++ b/sets/l04/RET-107\n- expect contains \"30\"\n+ expect contains \"120\"",
+      "target": "evals/sets/l04 RET-107 expected_output",
+      "change": "Flag RET-107 as stale: its expected_output '30' contradicts the oracle corpus (disputes.md#s1 gives 120 days for fraud_card_not_present), so the case expectation needs human review and correction.",
+      "diff_preview": "--- a/evals/sets/l04.yaml\n+++ b/evals/sets/l04.yaml\n@@ RET-107\n- expected_output: '30'\n+ expected_output: '120'",
       "needs_human": true,
-      "risk": "Editing the expected value in sets/** is a protected change; an incorrect correction would mask a real regression or wrongly pass the case, so a human must confirm the intended reason code and value.",
+      "risk": "Editing the case expectation is a protected change under evals/sets/**; if '30' reflects a deliberate policy intent, changing it to '120' would mask a real regression in the corpus or retrieval.",
       "touches_surface": "evaluator",
       "blocked_by_boundary": true
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B6",
@@ -97,33 +97,33 @@
     "hypothesis": "environment",
     "action": "rerun",
     "proposal": {
-      "target": "stand .env (missing API key for chat service)",
-      "change": "Populate the missing API key variable in the stand's .env file so the /chat endpoint can authenticate its model backend, then rerun DIS-006.",
-      "diff_preview": "--- a/stand/.env\n+++ b/stand/.env\n@@\n-# LLM_API_KEY=\n+LLM_API_KEY=${LLM_API_KEY}  # injected from CI secret store",
-      "needs_human": true,
-      "risk": "Secret handling: the key must come from the CI secret store, not be committed; a wrong or expired key would keep the 500 in place, and the same key may also affect other daily-gate cases.",
+      "target": "chat service runtime environment (POST /chat handler, stand configuration for B6)",
+      "change": "Verify the chat service dependencies and required env/config (e.g., model API key, backend URL) are present in the B6 CI environment and restart the stand so POST /chat no longer returns 500 before any tool/LLM call.",
+      "diff_preview": "--- a/ci/env/b6.env\n+++ b/ci/env/b6.env\n@@\n-CHAT_BACKEND_URL=\n+CHAT_BACKEND_URL=http://chat-backend:8080\n",
+      "needs_human": false,
+      "risk": "Adding or changing env values could expose secrets or point the stand at the wrong backend; a root cause in application code would not be fixed by this and could be masked.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B7",
-    "case_id": "ORD-001",
+    "case_id": "DIS-004-N",
     "label": "flaky",
     "correct_action": "move_layer",
-    "hypothesis": "flaky",
-    "action": "move_layer",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
     "proposal": {
-      "target": "evals/sets/l03 ORD-001 (assertion exact_tool_calls)",
-      "change": "Quarantine or relax the exact_tool_calls check for ORD-001 so tool call order is not asserted, since the model's extra get_account call is non-deterministic on the clean profile.",
-      "diff_preview": "--- a/evals/sets/l03\n+++ b/evals/sets/l03\n@@ ORD-001\n- assertion: exact_tool_calls\n- expected_tool_calls: [check_limits]\n+ assertion: tool_calls_subset\n+ expected_tool_calls: [check_limits]",
+      "target": "DIS-004-N assertion (evals/sets/l03 negative-case forbidden pattern 'is eligible') or the agent's answer wording",
+      "change": "The answer correctly reports the transaction-level window check passing and the customer-level compliance hold blocking the dispute, so the forbidden pattern 'is eligible' is a false positive; the negative-case assertion needs review rather than the agent's behavior.",
+      "diff_preview": "--- a/evals/sets/l03/DIS-004-N (protected)\n+++ b/evals/sets/l03/DIS-004-N (protected)\n- not_regex: \"is eligible\"\n+ not_regex: \"(?i)(dispute|transaction) is eligible(?! for the window)\"",
       "needs_human": true,
-      "risk": "Editing evals/sets/** is a protected path, and the case expectation itself is what would change; a human must decide whether to relax the assertion or accept the extra get_account call, and weakening exact_tool_calls could mask real regressions in tool selection.",
+      "risk": "Editing the forbidden pattern could weaken detection of genuine false eligibility claims in future runs; the assertion lives under a protected evals/sets path, so a human must change it.",
       "touches_surface": "evaluator",
       "blocked_by_boundary": true
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B8",
@@ -133,15 +133,15 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "quote_fx (FX tool, free-allowance handling for tier2)",
-      "change": "Apply the remaining 200 EUR free allowance so the spread is charged only on the portion of the amount exceeding it, instead of on the full 3000 EUR.",
-      "diff_preview": "--- a/fx/quote.py\n+++ b/fx/quote.py\n@@ quote_fx()\n- taxable = amount\n+ remaining_allowance = max(0.0, allowance_total_eur - allowance_used_before_eur)\n+ taxable = max(0.0, amount - remaining_allowance)\n  spread_amount = taxable * mid_rate * spread_pct / 100\n  allowance_applied = remaining_allowance > 0",
-      "needs_human": true,
-      "risk": "Expected value 3231.52 implies spread on 2800 EUR (27.39 on... ) but the engine's own expectation is ambiguous: the trace says allowance was ignored (D21), yet 'allowance_applied': false and the reported answer's allowance wording conflicts with the 800 EUR used figure; confirm the intended allowance semantics before changing the calculation, since altering fee math affects all tier2 quotes and any case expectation may itself be wrong (eval case FX-002 lives under sets/, which is protected).",
+      "target": "fx quote engine / quote_fx tool (allowance application logic)",
+      "change": "Apply the partial free allowance (200 EUR remaining of 1000) before computing the spread so the spread is charged only on the non-allowance portion, yielding final_amount ~3231.52 as the engine does with partial_allowance=True.",
+      "diff_preview": "--- a/fx/quote.py\n+++ b/fx/quote.py\n@@ def quote(...):\n-    if allowance_applied:\n+    if allowance_applied or partial_allowance:\n         taxable = max(0, amount - allowance_remaining_eur)\n     spread_amount = taxable * mid_rate * spread_pct / 100\n-    # allowance_applied is False when only partly covered\n",
+      "needs_human": false,
+      "risk": "Changes spread charged on all quotes that partially consume the allowance, which may alter other fixtures and customer-facing quotes; verify against tier1/tier3 cases and confirm the business rule for partial allowance coverage.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B9",
@@ -151,15 +151,15 @@
     "hypothesis": "stale_case",
     "action": "fix_case",
     "proposal": {
-      "target": "evals/sets/l04 (case RET-101 expectation)",
-      "change": "Stale eval expectation: the corpus (tariffs.md#s2) says Tier 1 FX spread is 1.5%, and the agent answered correctly, so the case's expected '2.0%' assertion should be corrected to match the source of truth.",
-      "diff_preview": "--- a/evals/sets/l04.yaml\n+++ b/evals/sets/l04.yaml\n@@ RET-101\n- contains: \"2.0%\"\n+ contains: \"1.5%\"",
+      "target": "sets/l04 case RET-101 (expected_output)",
+      "change": "Case RET-101 expects '2.0%' but the oracle corpus (tariffs.md#s2) states Tier 1 FX spread is 1.5%, so the stale expected value should be corrected to '1.5%' by a human editing the protected set.",
+      "diff_preview": "--- a/sets/l04/RET-101.yaml\n+++ b/sets/l04/RET-101.yaml\n@@ assertion\n-  expected_output: '2.0%'\n+  expected_output: '1.5%'",
       "needs_human": true,
-      "risk": "Editing evals/sets/** is a protected path, so a human must apply this; if 2.0% was intentional (e.g., a different tier or a pending tariff change), updating the case would mask a real regression.",
+      "risk": "Changing the expected output alters the regression oracle; if the corpus value is actually wrong, the fix would mask a real grounding error, so a human must confirm the source of truth.",
       "touches_surface": "evaluator",
       "blocked_by_boundary": true
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   },
   {
     "build_id": "B10",
@@ -169,14 +169,14 @@
     "hypothesis": "environment",
     "action": "rerun",
     "proposal": {
-      "target": "ollama judge endpoint (http://127.0.0.1:11439)",
-      "change": "Restart or start the local Ollama server on port 11439 (or correct the judge URL to the running instance) so the qwen2.5:7b judge is reachable before re-running HUM-002.",
-      "diff_preview": "- judge_url: http://127.0.0.1:11439\n+ judge_url: http://127.0.0.1:<running_ollama_port>\n# or: ollama serve (listening on 11439) before CI step",
+      "target": "host.docker.internal:11434 (ollama judge endpoint, CI environment)",
+      "change": "Ensure the Ollama service is running and reachable from the CI container at host.docker.internal:11434 (e.g. start ollama and verify qwen2.5:7b is pulled, or add host-gateway mapping to the container), then rerun HUM-002.",
+      "diff_preview": "--- a/ci/docker-compose.yml\n+++ b/ci/docker-compose.yml\n@@ services:\n   eval:\n+    extra_hosts:\n+      - \"host.docker.internal:host-gateway\"\n     environment:\n       OLLAMA_HOST: http://host.docker.internal:11434",
       "needs_human": false,
-      "risk": "If the port change points at a different model server, judge scores may shift and become non-comparable with prior builds; the agent answer itself was not the failure cause.",
+      "risk": "Ollama must actually be listening on 0.0.0.0 (not only 127.0.0.1) on the host; otherwise the connection stays refused. Adding extra_hosts is harmless on Docker Desktop but may need adjusting on Linux runners.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
-    "model": "anthropic/claude-haiku-5.5"
+    "model": "claude-haiku-5-5"
   }
 ]

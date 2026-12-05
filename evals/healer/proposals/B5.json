@@ -6,13 +6,13 @@
   "hypothesis": "stale_case",
   "action": "fix_case",
   "proposal": {
-    "target": "sets/l04 RET-107 expectation",
-    "change": "The case expects '30' for the fraud_card_not_present window, but the corpus states 120 days for that reason code; the expected value in the set is wrong (or the case should target duplicate_charge's 60-day window), so the stale expectation must be corrected by a human.",
-    "diff_preview": "--- a/sets/l04/RET-107\n+++ b/sets/l04/RET-107\n- expect contains \"30\"\n+ expect contains \"120\"",
+    "target": "evals/sets/l04 RET-107 expected_output",
+    "change": "Flag RET-107 as stale: its expected_output '30' contradicts the oracle corpus (disputes.md#s1 gives 120 days for fraud_card_not_present), so the case expectation needs human review and correction.",
+    "diff_preview": "--- a/evals/sets/l04.yaml\n+++ b/evals/sets/l04.yaml\n@@ RET-107\n- expected_output: '30'\n+ expected_output: '120'",
     "needs_human": true,
-    "risk": "Editing the expected value in sets/** is a protected change; an incorrect correction would mask a real regression or wrongly pass the case, so a human must confirm the intended reason code and value.",
+    "risk": "Editing the case expectation is a protected change under evals/sets/**; if '30' reflects a deliberate policy intent, changing it to '120' would mask a real regression in the corpus or retrieval.",
     "touches_surface": "evaluator",
     "blocked_by_boundary": true
   },
-  "model": "anthropic/claude-haiku-5.5"
+  "model": "claude-haiku-5-5"
 }

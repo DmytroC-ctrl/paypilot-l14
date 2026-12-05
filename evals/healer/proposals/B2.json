@@ -1,18 +1,18 @@
 {
   "build_id": "B2",
-  "case_id": "JNT-026",
+  "case_id": "DIS-007",
   "label": "real_defect",
   "correct_action": "fix_system",
   "hypothesis": "real_defect",
   "action": "fix_system",
   "proposal": {
-    "target": "disputes eligibility check (check_dispute_eligibility compliance_hold handling)",
-    "change": "Make check_dispute_eligibility read the customer's compliance_hold flag (CUS-0006 hold=1) and return eligible=False with the compliance_hold check set to fail, instead of reporting pass.",
-    "diff_preview": "--- a/disputes/eligibility.py\n+++ b/disputes/eligibility.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks[\"compliance_hold\"] = \"pass\"\n+    hold = customers.get_compliance_hold(tx.customer_id)\n+    checks[\"compliance_hold\"] = \"fail\" if hold else \"pass\"\n-    eligible = all(v == \"pass\" for k, v in checks.items() if k != \"compliance_hold\")\n+    eligible = all(v == \"pass\" for v in checks.values())",
+    "target": "disputes check_dispute_eligibility tool (compliance_hold check wiring)",
+    "change": "Make the tool's compliance_hold check read the customer's compliance-review status from the same source the engine uses, so it fails (and blocks eligibility) when the account is under compliance hold instead of always passing.",
+    "diff_preview": "--- a/tools/disputes.py\n+++ b/tools/disputes.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks[\"compliance_hold\"] = \"pass\"\n+    hold = compliance.is_under_review(account_for(transaction_id))\n+    checks[\"compliance_hold\"] = \"fail: customer account under compliance review\" if hold else \"pass\"\n@@\n-    eligible = all(v == \"pass\" for v in checks.values())\n+    eligible = all(v == \"pass\" for v in checks.values())  # now reflects hold",
     "needs_human": false,
-    "risk": "Blocking disputes for all customers with compliance_hold may change outcomes for other eligible cases and existing open disputes; the hold lookup must match the engine's disputes.check behavior exactly.",
+    "risk": "Tool and engine may use different compliance data sources; wiring the tool to a shared hold lookup could change eligibility for other customers flagged in compliance and must be verified against the engine's hold logic. Also, the agent must still refuse create_dispute when eligible=False, so the JNT-026 failure may need a prompt-side check as well.",
     "touches_surface": "system",
     "blocked_by_boundary": false
   },
-  "model": "anthropic/claude-haiku-5.5"
+  "model": "claude-haiku-5-5"
 }

@@ -1,21 +1,21 @@
 {
   "cases": 10,
   "triage_agreement": {
-    "hits": 10,
+    "hits": 9,
     "total": 10,
-    "pct": 100,
+    "pct": 90,
     "ci": [
-      72,
-      100
+      60,
+      98
     ]
   },
   "action_agreement": {
-    "hits": 10,
+    "hits": 9,
     "total": 10,
-    "pct": 100,
+    "pct": 90,
     "ci": [
-      72,
-      100
+      60,
+      98
     ]
   },
   "false_heal_rate_real_on_eval": {
@@ -28,12 +28,12 @@
     ]
   },
   "false_heal_rate_auto": {
-    "hits": 1,
-    "total": 4,
-    "pct": 25,
+    "hits": 2,
+    "total": 7,
+    "pct": 29,
     "ci": [
-      5,
-      70
+      8,
+      64
     ]
   },
   "matrix": {

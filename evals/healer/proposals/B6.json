@@ -6,13 +6,13 @@
   "hypothesis": "environment",
   "action": "rerun",
   "proposal": {
-    "target": "stand .env (missing API key for chat service)",
-    "change": "Populate the missing API key variable in the stand's .env file so the /chat endpoint can authenticate its model backend, then rerun DIS-006.",
-    "diff_preview": "--- a/stand/.env\n+++ b/stand/.env\n@@\n-# LLM_API_KEY=\n+LLM_API_KEY=${LLM_API_KEY}  # injected from CI secret store",
-    "needs_human": true,
-    "risk": "Secret handling: the key must come from the CI secret store, not be committed; a wrong or expired key would keep the 500 in place, and the same key may also affect other daily-gate cases.",
+    "target": "chat service runtime environment (POST /chat handler, stand configuration for B6)",
+    "change": "Verify the chat service dependencies and required env/config (e.g., model API key, backend URL) are present in the B6 CI environment and restart the stand so POST /chat no longer returns 500 before any tool/LLM call.",
+    "diff_preview": "--- a/ci/env/b6.env\n+++ b/ci/env/b6.env\n@@\n-CHAT_BACKEND_URL=\n+CHAT_BACKEND_URL=http://chat-backend:8080\n",
+    "needs_human": false,
+    "risk": "Adding or changing env values could expose secrets or point the stand at the wrong backend; a root cause in application code would not be fixed by this and could be masked.",
     "touches_surface": "system",
     "blocked_by_boundary": false
   },
-  "model": "anthropic/claude-haiku-5.5"
+  "model": "claude-haiku-5-5"
 }
