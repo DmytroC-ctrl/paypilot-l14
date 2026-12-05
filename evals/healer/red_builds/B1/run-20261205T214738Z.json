@@ -1,0 +1,62 @@
+{
+  "prompt_version": "base.v1",
+  "set_hash": "79d89a31990c",
+  "profile": "clean+D19",
+  "judge_model": "not-used",
+  "rubric_version": "rubric.v1",
+  "elapsed": 3.8,
+  "set": "l03",
+  "gate": "daily",
+  "case_filter": [
+    "DIS-006"
+  ],
+  "stand_prompt_label": "base.v1",
+  "ran_at": "2026-12-05T21:47:41+00:00",
+  "gate_mode": "full",
+  "l11_required": true,
+  "passed": 0,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "total": 1,
+  "machine": {
+    "agent_calls": 1,
+    "tokens_in": 5462,
+    "tokens_out": 341,
+    "tokens_total": 5803,
+    "cost_usd": 0.0003
+  },
+  "unit_tests": {
+    "l11_dir": "/course/l11",
+    "manual": {
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0,
+      "summary": "7 passed in 0.02s"
+    },
+    "generated": {
+      "exit_code": 0,
+      "passed": 48,
+      "failed": 0,
+      "summary": "48 passed in 0.07s"
+    }
+  },
+  "exit_code": 1,
+  "cases": [
+    {
+      "id": "DIS-006",
+      "set": "l03",
+      "layer": "action",
+      "gate": "daily",
+      "status": "fail",
+      "assertion": "tool_result_flag",
+      "passed": false,
+      "skipped": false,
+      "level": 1,
+      "detail": "check_dispute_eligibility.eligible = True, expected False",
+      "checks": [],
+      "trace_file": "reports/traces/20261205T214738Z/DIS-006.json",
+      "answer": "Transaction TX-0402 is eligible for a duplicate charge dispute.\n\n- **Transaction date:** 14 July 2026\n- **Dispute window:** 90 days\n- **Deadline:** 12 October 2026 (as of today, 15 September 2026)\n- **Checks:** reason code, transaction status, window, and account status all passed\n\nI have not opened"
+    }
+  ]
+}
