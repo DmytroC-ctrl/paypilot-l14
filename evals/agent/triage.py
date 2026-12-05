@@ -104,6 +104,7 @@ def _ask(system: str, prompt: str) -> tuple[str, str]:
         payload = json.dumps({
             "model": model,
             "max_tokens": 800,
+            "thinking": {"type": "disabled"},
             "system": system,
             "messages": [{"role": "user", "content": prompt}],
         }).encode("utf-8")
