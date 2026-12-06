@@ -160,8 +160,11 @@
 | --- | --- |
 | Білд (мітка `real_defect`) | B1 (`DIS-006`, D19) |
 | Пропозиція healer'а (файл) | `evals/healer/proposals/B1.md` |
-| PR із правкою (посилання) | https://github.com/DmytroC-ctrl/paypilot-l14/pull/2 (гілка `lab14-heal-b1`, коміт `d297c67`, база `lab14-triage-d19`) |
-| `eval-gate / daily` на PR | зелений (успішно за 2 хв; `triage`, `release`, `deploy` пропущені) |
+| PR із правкою (посилання) | https://github.com/DmytroC-ctrl/paypilot-l14/pull/3 (гілка `lab14-heal-b1`, база `lab14-triage-d19`, коміт із правкою `fafd03f`) |
+| Що змінює PR | `patches/stand/b1-dispute-window.patch` і `scripts/ci_bootstrap_stand.sh`: у `app/agent/tools.py` стенду прибрано підміну вікна `duplicate_charge` на 90 днів (D19), вікно береться з `policy.DISPUTE_WINDOWS_DAYS` (60), як у рушія `disputes`. Реальний код у `app/agent/tools.py`; шлях `tools/check_dispute_eligibility.py` у пропозиції healer'а не існує, застосовано суть пропозиції |
+| Конфігурація гейта | не змінена: `.github/workflows/eval-gate.yml` не входить у diff PR (`DEFECTS: "D19"`); коміт `58dc2c6` повертає гейт до версії бази |
+| `eval-gate / daily` на PR | зелений: https://github.com/DmytroC-ctrl/paypilot-l14/actions/runs/47647986870 (запуск #6, `daily` успішно за 2 хв 47 с на `fafd03f`; `triage`, `release`, `deploy` пропущені). У логу «Bootstrap PayPilot stand»: `stand patch applied: b1-dispute-window.patch`; у «Run eval gate (daily)»: `profile=clean+D19`, `36/36 passed, 0 failed, 0 errors`, `DIS-006 tool_result_flag check_dispute_eligibility.eligible = False` (у червоному B1 було `True`) |
+| Що було раніше | PR #2 із комітом `d297c67` лише вимикав D19 у гейті (`DEFECTS: ""`), а систему не правив; його замінює цей PR |
 
 **Поля запису в описі PR** *(п'ять полів, як у L13)*:
 
