@@ -10,6 +10,23 @@ if [ ! -d "$STAND_PATH/.git" ]; then
   git clone --depth 1 "$STAND_REPO" "$STAND_PATH"
 fi
 
+# Patches to the shared stand (fixes proposed by the healer and applied by a human).
+PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches/stand" 2>/dev/null && pwd || true)"
+if [ -n "$PATCH_DIR" ]; then
+  for patch in "$PATCH_DIR"/*.patch; do
+    [ -e "$patch" ] || continue
+    if git -C "$STAND_PATH" apply --check "$patch" 2>/dev/null; then
+      git -C "$STAND_PATH" apply "$patch"
+      echo "stand patch applied: $(basename "$patch")"
+    elif git -C "$STAND_PATH" apply --reverse --check "$patch" 2>/dev/null; then
+      echo "stand patch already applied: $(basename "$patch")"
+    else
+      echo "stand patch does not apply: $(basename "$patch")" >&2
+      exit 1
+    fi
+  done
+fi
+
 if [ ! -d "$L11_PATH" ]; then
   git clone --depth 1 "$L11_REPO" "$L11_PATH" || mkdir -p "$L11_PATH/tests/manual" "$L11_PATH/tests/generated"
 fi
