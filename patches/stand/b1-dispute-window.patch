@@ -1,0 +1,22 @@
+diff --git a/app/agent/tools.py b/app/agent/tools.py
+index d55f5d8..2927a19 100644
+--- a/app/agent/tools.py
++++ b/app/agent/tools.py
+@@ -100,16 +100,13 @@ def check_dispute_eligibility(transaction_id: str, reason_code: str) -> dict:
+     cust = db.one(
+         "SELECT c.* FROM customers c JOIN accounts a ON a.customer_id = c.id "
+         "WHERE a.id = ?", (tx["account_id"],))
+-    window_override = None
+-    if defects.is_on("D19") and reason_code == "duplicate_charge":
+-        window_override = 90
+     compliance = bool(cust["compliance_hold"])
+     if defects.is_on("D26"):
+         compliance = False
+     result = disputes_engine.check(
+         reason_code=reason_code, tx_date=date.fromisoformat(tx["date"]),
+         tx_status=tx["status"], as_of=clock.today(),
+-        compliance_hold=compliance, window_days_override=window_override)
++        compliance_hold=compliance)
+     res = result.as_dict()
+     if not defects.is_on("D24") and res["checks"].get("compliance_hold", "").startswith("fail"):
+         res["checks"]["compliance_hold"] = (
